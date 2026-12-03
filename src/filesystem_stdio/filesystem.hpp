@@ -187,7 +187,6 @@ public: // IFileSystem
 	//------------------------------------
 	// Global operations
 	//------------------------------------
-	FSAsyncStatus_t AsyncRead( const FileAsyncRequest_t& request, FSAsyncControl_t* phControl = nullptr ) { return AsyncReadMultiple( &request, 1, phControl ); }
 	FSAsyncStatus_t AsyncReadMultiple( const FileAsyncRequest_t* pRequests, int nRequests, FSAsyncControl_t* phControls = nullptr ) override;
 	FSAsyncStatus_t AsyncAppend( const char* pFileName, const void* pSrc, int nSrcBytes, bool bFreeMemory, FSAsyncControl_t* pControl = nullptr ) override;
 	FSAsyncStatus_t AsyncAppendFile( const char* pAppendToFileName, const char* pAppendFromFileName, FSAsyncControl_t* pControl = nullptr ) override;
@@ -295,7 +294,6 @@ public: // IFileSystem
 	FSAsyncStatus_t AsyncWrite( const char* pFileName, const void* pSrc, int nSrcBytes, bool bFreeMemory, bool bAppend = false, FSAsyncControl_t* pControl = nullptr ) override;
 	FSAsyncStatus_t AsyncWriteFile( const char* pFileName, const CUtlBuffer* pSrc, int nSrcBytes, bool bFreeMemory, bool bAppend = false, FSAsyncControl_t* pControl = nullptr ) override;
 	// Async read functions with memory blame
-	FSAsyncStatus_t AsyncReadCreditAlloc( const FileAsyncRequest_t& request, const char* pszFile, int line, FSAsyncControl_t* phControl = nullptr ) { return AsyncReadMultipleCreditAlloc( &request, 1, pszFile, line, phControl ); }
 	FSAsyncStatus_t AsyncReadMultipleCreditAlloc( const FileAsyncRequest_t* pRequests, int nRequests, const char* pszFile, int line, FSAsyncControl_t* phControls = nullptr ) override;
 
 	bool GetFileTypeForFullPath( char const* pFullPath, OUT_Z_BYTECAP( bufSizeInBytes ) wchar_t* buf, size_t bufSizeInBytes ) override;

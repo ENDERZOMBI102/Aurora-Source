@@ -162,7 +162,10 @@ FileHandle_t CFileSystemStdio::Open( const char* pFileName, const char* pOptions
 	const auto mode{ parseOpenMode( pOptions ) };
 
 	// check for leading double `/` regression
-	Assert( pFileName[0] != '/' or pFileName[1] != '/' );
+	if ( pFileName[0] == '/' and pFileName[1] == '/' ) {
+		Log( "Invalid path: `%s` in `%s`\n", pFileName, pathID );
+		pFileName += 2;
+	}
 
 	// absolute paths get special treatment
 	if ( V_IsAbsolutePath( pFileName ) ) {
@@ -218,6 +221,7 @@ void CFileSystemStdio::Close( FileHandle_t file ) {
 	const auto desc{ static_cast<FileDescriptor*>( file ) };
 	desc->m_Driver->Close( desc );
 	desc->m_Driver->Release();  // remove this file's ref
+	delete[] desc->m_Path;
 	m_Descriptors.FindAndRemove( desc );
 	FileDescriptor::Free( desc );
 }
@@ -635,6 +639,8 @@ int CFileSystemStdio::FPrintf( FileHandle_t file, PRINTF_FORMAT_STRING const cha
 
 // ---- Dynamic library operations ----
 CSysModule* CFileSystemStdio::LoadModule( const char* pFileName, const char* pPathID, bool bValidatedDllOnly ) {
+	// TODO: Implement handling of bValidatedDllOnly parameter
+
 	// ensure the filename has a `.so`
 	char filepath[MAX_PATH];
 	V_strcpy_safe( filepath, pFileName );
@@ -710,7 +716,12 @@ bool CFileSystemStdio::FindIsDirectory( FileFindHandle_t handle ) {
 	}
 	return stats->m_Type == FileType::Directory;
 }
-void CFileSystemStdio::FindClose( FileFindHandle_t handle ) {
+void CFileSystemStdio::FindClose( FileFindHandle_t const handle ) {
+	// handle cases in which we get an invalid handle
+	// if ( m_FindStates.IsEmpty() or m_FindStates.Count() < handle ) {
+	// 	return;
+	// }
+
 	auto& state{ m_FindStates[handle] };
 	for ( const auto path : state.m_Paths ) {
 		delete[] path;
