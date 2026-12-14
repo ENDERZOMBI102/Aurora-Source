@@ -1476,16 +1476,17 @@ protected:
 	int Call( unsigned, unsigned timeout, bool fBoost, WaitFunc_t = nullptr, CFunctor* pParamFunctor = nullptr );
 	int WaitForReply( unsigned timeout, WaitFunc_t );
 
+public:
+	CWorkerThread( const CWorkerThread& ) = delete;
+	CWorkerThread& operator=( const CWorkerThread& ) = delete;
+
 private:
-	CWorkerThread( const CWorkerThread& );
-	CWorkerThread& operator=( const CWorkerThread& );
+	CThreadEvent m_EventSend{};
+	CThreadEvent m_EventComplete{};
 
-	CThreadEvent m_EventSend;
-	CThreadEvent m_EventComplete;
-
-	unsigned m_Param;
-	CFunctor* m_pParamFunctor;
-	int m_ReturnVal;
+	unsigned m_Param{};
+	CFunctor* m_pParamFunctor{};
+	int m_ReturnVal{};
 };
 
 
@@ -1661,9 +1662,9 @@ public:
 
 	//---------------------------------------------------------
 
-	inline bool CThreadMutex::TryLock() {
-    	return pthread_mutex_trylock( &m_Mutex ) != EBUSY;
-    }
+	//inline bool CThreadMutex::TryLock() {
+    //	return pthread_mutex_trylock( &m_Mutex ) != EBUSY;
+    //}
 
 	//---------------------------------------------------------
 

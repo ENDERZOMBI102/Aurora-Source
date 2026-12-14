@@ -185,12 +185,38 @@ void Msg( const tchar* pMsg, ... ) {
 	SpewInternal( SPEW_MESSAGE, pMsg, args );
 	va_end( args );
 }
+void DMsg( const tchar* pGroupName, int const pLevel, const tchar* pMsg, ... ) {
+	if ( not IsSpewActive( pGroupName, pLevel ) ) {
+		return;
+	}
+
+	va_list args;
+	va_start( args, pMsg );
+	SpewInternal( SPEW_MESSAGE, pMsg, args );
+	va_end( args );
+}
+void MsgV( const tchar* pMsg, va_list pArgs ) {
+	SpewInternal( SPEW_MESSAGE, pMsg, pArgs );
+}
 
 void Warning( const tchar* pMsg, ... ) {
 	va_list args;
 	va_start( args, pMsg );
 	SpewInternal( SPEW_WARNING, pMsg, args );
 	va_end( args );
+}
+void DWarning( const tchar* pGroupName, int const pLevel, const tchar* pMsg, ... ) {
+	if ( not IsSpewActive( pGroupName, pLevel ) ) {
+		return;
+	}
+
+	va_list args;
+	va_start( args, pMsg );
+	SpewInternal( SPEW_MESSAGE, pMsg, args );
+	va_end( args );
+}
+void WarningV( const tchar* pMsg, va_list pArgs ) {
+	SpewInternal( SPEW_WARNING, pMsg, pArgs );
 }
 
 void Log( const tchar* pMsg, ... ) {
@@ -199,6 +225,19 @@ void Log( const tchar* pMsg, ... ) {
 	SpewInternal( SPEW_LOG, pMsg, args );
 	va_end( args );
 }
+void DLog( const tchar* pGroupName, int const pLevel, const tchar* pMsg, ... ) {
+	if ( not IsSpewActive( pGroupName, pLevel ) ) {
+		return;
+	}
+
+	va_list args;
+	va_start( args, pMsg );
+	SpewInternal( SPEW_MESSAGE, pMsg, args );
+	va_end( args );
+}
+void LogV( const tchar* pMsg, va_list pArgs ) {
+	SpewInternal( SPEW_LOG, pMsg, pArgs );
+}
 
 void Error( const tchar* pMsg, ... ) {
 	va_list args;
@@ -206,6 +245,11 @@ void Error( const tchar* pMsg, ... ) {
 	SpewInternal( SPEW_ERROR, pMsg, args );
 	va_end( args );
 	// for some reason, all errors are fatal...
+	exit( 1 );
+}
+void ErrorV( const tchar* pMsg, va_list pArgs ) {
+	SpewInternal( SPEW_ERROR, pMsg, pArgs );
+	va_end( pArgs );
 	exit( 1 );
 }
 

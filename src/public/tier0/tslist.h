@@ -17,7 +17,7 @@
 
 #if defined( USE_NATIVE_SLIST )
 	#define WIN32_LEAN_AND_MEAN
-	#include <windows.h>
+	#include <wdm.h>
 #endif
 
 #include "tier0/dbg.h"
@@ -30,15 +30,15 @@
 #if defined( PLATFORM_64BITS )
 	#define TSLIST_HEAD_ALIGNMENT 16
 	#define TSLIST_NODE_ALIGNMENT 16
-inline bool ThreadInterlockedAssignIf64x128( volatile int128* pDest, const int128& value, const int128& comperand ) {
-	return ThreadInterlockedAssignIf128( pDest, value, comperand );
-}
+	inline bool ThreadInterlockedAssignIf64x128( volatile int128* pDest, const int128& value, const int128& comperand ) {
+		return ThreadInterlockedAssignIf128( pDest, value, comperand );
+	}
 #else
 	#define TSLIST_HEAD_ALIGNMENT 8
 	#define TSLIST_NODE_ALIGNMENT 8
-inline bool ThreadInterlockedAssignIf64x128( volatile int64* pDest, const int64 value, const int64 comperand ) {
-	return ThreadInterlockedAssignIf64( pDest, value, comperand );
-}
+	inline bool ThreadInterlockedAssignIf64x128( volatile int64* pDest, const int64 value, const int64 comperand ) {
+		return ThreadInterlockedAssignIf64( pDest, value, comperand );
+	}
 #endif
 
 #if defined( COMPILER_MSVC ) || defined( COMPILER_CLANG )
@@ -66,8 +66,8 @@ PLATFORM_INTERFACE bool RunTSListTests( int nListSize = 10000, int nTests = 1 );
 //#define USE_NATIVE_SLIST
 
 #if defined( USE_NATIVE_SLIST )
-	typedef SLIST_ENTRY TSLNodeBase_t;
-	typedef SLIST_HEADER TSLHead_t;
+	using TSLNodeBase_t = SLIST_ENTRY;
+	using TSLHead_t = SLIST_HEADER;
 #else
 	struct TSLIST_NODE_ALIGN TSLNodeBase_t {
 		TSLNodeBase_t* Next; // name to match Windows
@@ -110,32 +110,32 @@ PLATFORM_INTERFACE bool RunTSListTests( int nListSize = 10000, int nTests = 1 );
 class CTSListBase {
 public:
 	// override new/delete so we can guarantee 8-byte aligned allocs
-	static void* operator new( size_t size ) {
-		CTSListBase* pNode = (CTSListBase*) MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, __FILE__, __LINE__ );
+	void* operator new( size_t size ) {
+		auto pNode = static_cast<CTSListBase*>( MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, __FILE__, __LINE__ ) );
 		return pNode;
 	}
 
-	static void* operator new( size_t size, int nBlockUse, const char* pFileName, int nLine ) {
-		CTSListBase* pNode = (CTSListBase*) MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, pFileName, nLine );
+	void* operator new( size_t size, int nBlockUse, const char* pFileName, int nLine ) {
+		auto pNode = static_cast<CTSListBase*>( MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, pFileName, nLine ) );
 		return pNode;
 	}
 
-	static void operator delete( void* p ) {
+	void operator delete( void* p ) {
 		MemAlloc_FreeAligned( p );
 	}
 
-	static void operator delete( void* p, int nBlockUse, const char* pFileName, int nLine ) {
+	void operator delete( void* p, int nBlockUse, const char* pFileName, int nLine ) {
 		MemAlloc_FreeAligned( p );
 	}
 
 private:
 	// These ain't gonna work
-	static void* operator new[]( size_t size );
-	static void operator delete[]( void* p );
+	void* operator new[]( size_t size ) = delete;
+	void operator delete[]( void* p ) = delete;
 
 public:
 	CTSListBase() {
-		if ( ( (size_t) &m_Head ) % TSLIST_HEAD_ALIGNMENT != 0 ) {
+		if ( reinterpret_cast<size_t>( &m_Head ) % TSLIST_HEAD_ALIGNMENT != 0 ) {
 			Error( "CTSListBase: Misaligned list\n" );
 			DebuggerBreak();
 		}
@@ -145,7 +145,7 @@ public:
 		#elif defined( PLATFORM_64BITS )
 			m_Head.value64x128 = int128_zero();
 		#else
-			m_Head.value64x128 = (int64) 0;
+			m_Head.value64x128 = static_cast<int64>( 0 );
 		#endif
 	}
 
@@ -154,43 +154,43 @@ public:
 	}
 
 	TSLNodeBase_t* Push( TSLNodeBase_t* pNode ) {
-		if ( IsDebug() ) {
-			if ( (size_t) pNode % TSLIST_NODE_ALIGNMENT != 0 ) {
+		if constexpr ( IsDebug() ) {
+			if ( reinterpret_cast<size_t>( pNode ) % TSLIST_NODE_ALIGNMENT != 0 ) {
 				Error( "CTSListBase: Misaligned node\n" );
 				DebuggerBreak();
 			}
 		}
 
 		#if defined( USE_NATIVE_SLIST )
-			return (TSLNodeBase_t*) InterlockedPushEntrySList( &m_Head, pNode );
+			return reinterpret_cast<TSLNodeBase_t*>( InterlockedPushEntrySList( &m_Head, pNode ) );
 		#else
-		TSLHead_t oldHead;
-		TSLHead_t newHead;
+			TSLHead_t oldHead;
+			TSLHead_t newHead;
 
-		#if defined( PLATFORM_64BITS )
-			newHead.value.Padding = 0;
-		#endif
-		for ( ;; ) {
-			oldHead.value64x128 = m_Head.value64x128;
-			pNode->Next = oldHead.value.Next;
-			newHead.value.Next = pNode;
+			#if defined( PLATFORM_64BITS )
+				newHead.value.Padding = 0;
+			#endif
+			for ( ;; ) {
+				oldHead.value64x128 = m_Head.value64x128;
+				pNode->Next = oldHead.value.Next;
+				newHead.value.Next = pNode;
 
-			newHead.value32.DepthAndSequence = oldHead.value32.DepthAndSequence + 0x10001;
+				newHead.value32.DepthAndSequence = oldHead.value32.DepthAndSequence + 0x10001;
 
 
-			if ( ThreadInterlockedAssignIf64x128( &m_Head.value64x128, newHead.value64x128, oldHead.value64x128 ) ) {
-				break;
+				if ( ThreadInterlockedAssignIf64x128( &m_Head.value64x128, newHead.value64x128, oldHead.value64x128 ) ) {
+					break;
+				}
+				ThreadPause();
 			}
-			ThreadPause();
-		};
 
-		return (TSLNodeBase_t*) oldHead.value.Next;
-#endif
+			return oldHead.value.Next;
+		#endif
 	}
 
 	TSLNodeBase_t* Pop() {
 		#if defined( USE_NATIVE_SLIST )
-			TSLNodeBase_t* pNode = (TSLNodeBase_t*) InterlockedPopEntrySList( &m_Head );
+			TSLNodeBase_t* pNode = reinterpret_cast<TSLNodeBase_t*>( InterlockedPopEntrySList( &m_Head ) );
 			return pNode;
 		#else
 			TSLHead_t oldHead;
@@ -201,8 +201,9 @@ public:
 			#endif
 			for ( ;; ) {
 				oldHead.value64x128 = m_Head.value64x128;
-				if ( !oldHead.value.Next )
+				if ( not oldHead.value.Next ) {
 					return nullptr;
+				}
 
 				newHead.value.Next = oldHead.value.Next->Next;
 				newHead.value32.DepthAndSequence = oldHead.value32.DepthAndSequence - 1;
@@ -214,14 +215,14 @@ public:
 				ThreadPause();
 			};
 
-			return (TSLNodeBase_t*) oldHead.value.Next;
+			return oldHead.value.Next;
 		#endif
 	}
 
 	TSLNodeBase_t* Detach() {
 		#if defined( USE_NATIVE_SLIST )
-			TSLNodeBase_t* pBase = (TSLNodeBase_t*) InterlockedFlushSList( &m_Head );
-				return pBase;
+			TSLNodeBase_t* pBase = reinterpret_cast<TSLNodeBase_t*>( InterlockedFlushSList( &m_Head ) );
+			return pBase;
 		#else
 			TSLHead_t oldHead;
 			TSLHead_t newHead;
@@ -233,8 +234,9 @@ public:
 				ThreadPause();
 
 				oldHead.value64x128 = m_Head.value64x128;
-				if ( !oldHead.value.Next )
+				if ( not oldHead.value.Next ) {
 					return nullptr;
+				}
 
 				newHead.value.Next = nullptr;
 				// <sergiy> the reason for AND'ing it instead of poking a short into memory
@@ -242,9 +244,9 @@ public:
 				//          I didn't construct this code. In any case, leaving it as is on big-endian
 				newHead.value32.DepthAndSequence = oldHead.value32.DepthAndSequence & 0xffff0000;
 
-			} while ( !ThreadInterlockedAssignIf64x128( &m_Head.value64x128, newHead.value64x128, oldHead.value64x128 ) );
+			} while ( not ThreadInterlockedAssignIf64x128( &m_Head.value64x128, newHead.value64x128, oldHead.value64x128 ) );
 
-			return (TSLNodeBase_t*) oldHead.value.Next;
+			return oldHead.value.Next;
 		#endif
 	}
 
@@ -252,6 +254,7 @@ public:
 		return &m_Head;
 	}
 
+	[[nodiscard]]
 	int Count() const {
 		#if defined( USE_NATIVE_SLIST )
 			return QueryDepthSList( const_cast<TSLHead_t*>( &m_Head ) );
@@ -271,11 +274,11 @@ class TSLIST_HEAD_ALIGN CTSSimpleList : public CTSListBase {
 public:
 	void Push( T* pNode ) {
 		Assert( sizeof( T ) >= sizeof( TSLNodeBase_t ) );
-		CTSListBase::Push( (TSLNodeBase_t*) pNode );
+		CTSListBase::Push( static_cast<TSLNodeBase_t*>( pNode ) );
 	}
 
 	T* Pop() {
-		return (T*) CTSListBase::Pop();
+		return static_cast<T*>( CTSListBase::Pop() );
 	}
 } TSLIST_HEAD_ALIGN_POST;
 
@@ -298,26 +301,27 @@ public:
 	}
 
 	void Purge() {
-		simpleTSPoolStruct_t* pNode = NULL;
-		while ( 1 ) {
-			pNode = (simpleTSPoolStruct_t*) CTSListBase::Pop();
-			if ( !pNode )
+		simpleTSPoolStruct_t* pNode = nullptr;
+		while ( true ) {
+			pNode = static_cast<simpleTSPoolStruct_t*>( CTSListBase::Pop() );
+			if ( not pNode ) {
 				break;
+			}
 			delete pNode;
 		}
 	}
 
 	void PutObject( T* pInfo ) {
-		char* pElem = (char*) pInfo;
+		char* pElem = static_cast<char*>( pInfo );
 		pElem -= offsetof( simpleTSPoolStruct_t, elem );
-		simpleTSPoolStruct_t* pNode = (simpleTSPoolStruct_t*) pElem;
+		auto* pNode = static_cast<simpleTSPoolStruct_t*>( pElem );
 
 		CTSListBase::Push( pNode );
 	}
 
 	T* GetObject() {
-		simpleTSPoolStruct_t* pNode = (simpleTSPoolStruct_t*) CTSListBase::Pop();
-		if ( !pNode ) {
+		auto* pNode = static_cast<simpleTSPoolStruct_t*>( CTSListBase::Pop() );
+		if ( not pNode ) {
 			pNode = new simpleTSPoolStruct_t;
 		}
 		return &pNode->elem;
@@ -335,25 +339,25 @@ class TSLIST_HEAD_ALIGN CTSList : public CTSListBase {
 public:
 	struct TSLIST_NODE_ALIGN Node_t : public TSLNodeBase_t {
 		Node_t() {}
-		Node_t( const T& init ) : elem( init ) {}
+		Node_t( const T& init ) : elem( init ) { }
 		T elem;
 
 		// override new/delete so we can guarantee 8-byte aligned allocs
-		static void* operator new( size_t size ) {
-			Node_t* pNode = (Node_t*) MemAlloc_AllocAligned( size, TSLIST_NODE_ALIGNMENT, __FILE__, __LINE__ );
+		void* operator new( size_t size ) {
+			auto* pNode = static_cast<Node_t*>( MemAlloc_AllocAligned( size, TSLIST_NODE_ALIGNMENT, __FILE__, __LINE__ ) );
 			return pNode;
 		}
 
 		// override new/delete so we can guarantee 8-byte aligned allocs
-		static void* operator new( size_t size, int nBlockUse, const char* pFileName, int nLine ) {
-			Node_t* pNode = (Node_t*) MemAlloc_AllocAligned( size, TSLIST_NODE_ALIGNMENT, pFileName, nLine );
+		void* operator new( size_t size, int nBlockUse, const char* pFileName, int nLine ) {
+			auto* pNode = static_cast<Node_t*>( MemAlloc_AllocAligned( size, TSLIST_NODE_ALIGNMENT, pFileName, nLine ) );
 			return pNode;
 		}
 
-		static void operator delete( void* p ) {
+		void operator delete( void* p ) {
 			MemAlloc_FreeAligned( p );
 		}
-		static void operator delete( void* p, int nBlockUse, const char* pFileName, int nLine ) {
+		void operator delete( void* p, int nBlockUse, const char* pFileName, int nLine ) {
 			MemAlloc_FreeAligned( p );
 		}
 
@@ -367,7 +371,7 @@ public:
 		Node_t* pCurrent = Detach();
 		Node_t* pNext;
 		while ( pCurrent ) {
-			pNext = (Node_t*) pCurrent->Next;
+			pNext = static_cast<Node_t*>( pCurrent->Next );
 			delete pCurrent;
 			pCurrent = pNext;
 		}
@@ -378,11 +382,11 @@ public:
 	}
 
 	Node_t* Push( Node_t* pNode ) {
-		return (Node_t*) CTSListBase::Push( pNode );
+		return static_cast<Node_t*>( CTSListBase::Push( pNode ) );
 	}
 
 	Node_t* Pop() {
-		return (Node_t*) CTSListBase::Pop();
+		return static_cast<Node_t*>( CTSListBase::Pop() );
 	}
 
 	void PushItem( const T& init ) {
@@ -391,15 +395,16 @@ public:
 
 	bool PopItem( T* pResult ) {
 		Node_t* pNode = Pop();
-		if ( !pNode )
+		if ( not pNode ) {
 			return false;
+		}
 		*pResult = pNode->elem;
 		delete pNode;
 		return true;
 	}
 
 	Node_t* Detach() {
-		return (Node_t*) CTSListBase::Detach();
+		return static_cast<Node_t*>( CTSListBase::Detach() );
 	}
 
 } TSLIST_HEAD_ALIGN_POST;
@@ -424,13 +429,13 @@ public:
 		Node_t* pCurrent = Detach();
 		Node_t* pNext;
 		while ( pCurrent ) {
-			pNext = (Node_t*) pCurrent->Next;
+			pNext = static_cast<Node_t*>( pCurrent->Next );
 			delete pCurrent;
 			pCurrent = pNext;
 		}
-		pCurrent = (Node_t*) m_FreeList.Detach();
+		pCurrent = static_cast<Node_t*>( m_FreeList.Detach() );
 		while ( pCurrent ) {
-			pNext = (Node_t*) pCurrent->Next;
+			pNext = static_cast<Node_t*>( pCurrent->Next );
 			delete pCurrent;
 			pCurrent = pNext;
 		}
@@ -440,23 +445,23 @@ public:
 		Node_t* pCurrent = Detach();
 		Node_t* pNext;
 		while ( pCurrent ) {
-			pNext = (Node_t*) pCurrent->Next;
+			pNext = static_cast<Node_t*>( pCurrent->Next );
 			m_FreeList.Push( pCurrent );
 			pCurrent = pNext;
 		}
 	}
 
 	Node_t* Push( Node_t* pNode ) {
-		return (Node_t*) CTSListBase::Push( pNode );
+		return static_cast<Node_t*>( CTSListBase::Push( pNode ) );
 	}
 
 	Node_t* Pop() {
-		return (Node_t*) CTSListBase::Pop();
+		return static_cast<Node_t*>( CTSListBase::Pop() );
 	}
 
 	void PushItem( const T& init ) {
-		Node_t* pNode = (Node_t*) m_FreeList.Pop();
-		if ( !pNode ) {
+		auto* pNode = static_cast<Node_t*>( m_FreeList.Pop() );
+		if ( not pNode ) {
 			pNode = new Node_t;
 		}
 		pNode->elem = init;
@@ -465,15 +470,16 @@ public:
 
 	bool PopItem( T* pResult ) {
 		Node_t* pNode = Pop();
-		if ( !pNode )
+		if ( not pNode ) {
 			return false;
+		}
 		*pResult = pNode->elem;
 		m_FreeList.Push( pNode );
 		return true;
 	}
 
 	Node_t* Detach() {
-		return (Node_t*) CTSListBase::Detach();
+		return static_cast<Node_t*>( CTSListBase::Detach() );
 	}
 
 	void FreeNode( Node_t* pNode ) {
@@ -502,52 +508,49 @@ template<typename T, bool bTestOptimizer = false>
 class TSLIST_HEAD_ALIGN CTSQueue {
 public:
 	// override new/delete so we can guarantee 8-byte aligned allocs
-	static void* operator new( size_t size ) {
-		CTSQueue* pNode = (CTSQueue*) MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, __FILE__, __LINE__ );
+	void* operator new( size_t size ) {
+		auto* pNode = static_cast<CTSQueue*>( MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, __FILE__, __LINE__ ) );
 		return pNode;
 	}
 
 	// override new/delete so we can guarantee 8-byte aligned allocs
-	static void* operator new( size_t size, int nBlockUse, const char* pFileName, int nLine ) {
-		CTSQueue* pNode = (CTSQueue*) MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, pFileName, nLine );
+	void* operator new( size_t size, int nBlockUse, const char* pFileName, int nLine ) {
+		auto* pNode = static_cast<CTSQueue*>( MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, pFileName, nLine ) );
 		return pNode;
 	}
 
-	static void operator delete( void* p ) {
+	void operator delete( void* p ) {
 		MemAlloc_FreeAligned( p );
 	}
 
-	static void operator delete( void* p, int nBlockUse, const char* pFileName, int nLine ) {
+	void operator delete( void* p, int nBlockUse, const char* pFileName, int nLine ) {
 		MemAlloc_FreeAligned( p );
 	}
 
 private:
 	// These ain't gonna work
-	static void* operator new[]( size_t size ) throw() {
-		return nullptr;
-	}
+	void* operator new[]( size_t size ) throw() = delete;
 
-	static void operator delete[]( void* p ) {
-	}
+	void operator delete[]( void* p ) = delete;
 
 public:
 	struct TSLIST_NODE_ALIGN Node_t {
 		// override new/delete so we can guarantee 8-byte aligned allocs
-		static void* operator new( size_t size ) {
-			Node_t* pNode = (Node_t*) MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, __FILE__, __LINE__ );
+		void* operator new( size_t size ) {
+			auto* pNode = static_cast<Node_t*>( MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, __FILE__, __LINE__ ) );
 			return pNode;
 		}
 
-		static void* operator new( size_t size, int nBlockUse, const char* pFileName, int nLine ) {
-			Node_t* pNode = (Node_t*) MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, pFileName, nLine );
+		void* operator new( size_t size, int nBlockUse, const char* pFileName, int nLine ) {
+			auto* pNode = static_cast<Node_t*>( MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, pFileName, nLine ) );
 			return pNode;
 		}
 
-		static void operator delete( void* p ) {
+		void operator delete( void* p ) {
 			MemAlloc_FreeAligned( p );
 		}
 
-		static void operator delete( void* p, int nBlockUse, const char* pFileName, int nLine ) {
+		void operator delete( void* p, int nBlockUse, const char* pFileName, int nLine ) {
 			MemAlloc_FreeAligned( p );
 		}
 
@@ -560,12 +563,12 @@ public:
 
 	union TSLIST_HEAD_ALIGN NodeLink_t {
 		// override new/delete so we can guarantee 8-byte aligned allocs
-		static void* operator new( size_t size ) {
-			NodeLink_t* pNode = (NodeLink_t*) MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, __FILE__, __LINE__ );
+		void* operator new( size_t size ) {
+			auto* pNode = static_cast<NodeLink_t*>( MemAlloc_AllocAligned( size, TSLIST_HEAD_ALIGNMENT, __FILE__, __LINE__ ) );
 			return pNode;
 		}
 
-		static void operator delete( void* p ) {
+		void operator delete( void* p ) {
 			MemAlloc_FreeAligned( p );
 		}
 
@@ -583,11 +586,11 @@ public:
 
 	CTSQueue() {
 		static_assert( sizeof( Node_t ) >= sizeof( TSLNodeBase_t ) );
-		if ( ( (size_t) &m_Head ) % TSLIST_HEAD_ALIGNMENT != 0 ) {
+		if ( reinterpret_cast<size_t>( &m_Head ) % TSLIST_HEAD_ALIGNMENT != 0 ) {
 			Error( "CTSQueue: Misaligned queue\n" );
 			DebuggerBreak();
 		}
-		if ( ( (size_t) &m_Tail ) % TSLIST_HEAD_ALIGNMENT != 0 ) {
+		if ( reinterpret_cast<size_t>( &m_Tail ) % TSLIST_HEAD_ALIGNMENT != 0 ) {
 			Error( "CTSQueue: Misaligned queue\n" );
 			DebuggerBreak();
 		}
@@ -607,16 +610,16 @@ public:
 
 	// Note: Purge, RemoveAll, and Validate are *not* threadsafe
 	void Purge() {
-		if ( IsDebug() ) {
+		if constexpr ( IsDebug() ) {
 			ValidateQueue();
 		}
 
 		Node_t* pNode;
-		while ( ( pNode = Pop() ) != NULL ) {
+		while ( ( pNode = Pop() ) != nullptr ) {
 			delete pNode;
 		}
 
-		while ( ( pNode = (Node_t*) m_FreeNodes.Pop() ) != NULL ) {
+		while ( ( pNode = static_cast<Node_t*>( m_FreeNodes.Pop() ) ) != nullptr ) {
 			delete pNode;
 		}
 
@@ -628,18 +631,18 @@ public:
 	}
 
 	void RemoveAll() {
-		if ( IsDebug() ) {
+		if constexpr ( IsDebug() ) {
 			ValidateQueue();
 		}
 
 		Node_t* pNode;
-		while ( ( pNode = Pop() ) != NULL ) {
-			m_FreeNodes.Push( (TSLNodeBase_t*) pNode );
+		while ( ( pNode = Pop() ) != nullptr ) {
+			m_FreeNodes.Push( static_cast<TSLNodeBase_t*>( pNode ) );
 		}
 	}
 
 	bool ValidateQueue() {
-		if ( IsDebug() ) {
+		if constexpr ( IsDebug() ) {
 			bool bResult = true;
 			int nNodes = 0;
 			if ( m_Tail.value.pNode->pNext != End() ) {
@@ -656,18 +659,18 @@ public:
 
 			Node_t* pNode = m_Head.value.pNode;
 			while ( pNode != End() ) {
-				nNodes++;
+				nNodes += 1;
 				pNode = pNode->pNext;
 			}
 
-			nNodes--;// skip dummy node
+			nNodes -= 1;// skip dummy node
 
 			if ( nNodes != m_Count ) {
 				DebuggerBreakIfDebugging();
 				bResult = false;
 			}
 
-			if ( !bResult ) {
+			if ( not bResult ) {
 				Msg( "Corrupt CTSQueueDetected" );
 			}
 
@@ -689,12 +692,12 @@ public:
 	}
 
 	Node_t* Push( Node_t* pNode ) {
-		#if IsDebug()
-			if ( (size_t) pNode % TSLIST_NODE_ALIGNMENT != 0 ) {
+		if constexpr ( IsDebug() ) {
+			if ( reinterpret_cast<size_t>( pNode ) % TSLIST_NODE_ALIGNMENT != 0 ) {
 				Error( "CTSListBase: Misaligned node\n" );
 				DebuggerBreak();
 			}
-		#endif
+		}
 
 		NodeLink_t oldTail;
 
@@ -741,8 +744,9 @@ public:
 
 			// Checking pNext only to force optimizer to not reorder the assignment
 			// to pNext and the compare of the sequence
-			if ( !pNext || head.value.sequence != *pHeadSequence )
+			if ( not pNext or head.value.sequence != *pHeadSequence ) {
 				continue;
+			}
 
 			if ( bTestOptimizer ) {
 				if ( pNext == TSQUEUE_BAD_NODE_LINK ) {
@@ -752,8 +756,9 @@ public:
 			}
 
 			if ( head.value.pNode == *pTailNode ) {
-				if ( pNext == End() )
+				if ( pNext == End() ) {
 					return nullptr;
+				}
 
 				// Another thread is trying to push, help it along
 				NodeLink_t& oldTail = head;           // just reuse local memory for head to build old tail
@@ -783,11 +788,11 @@ public:
 	}
 
 	void FreeNode( Node_t* pNode ) {
-		m_FreeNodes.Push( (TSLNodeBase_t*) pNode );
+		m_FreeNodes.Push( static_cast<TSLNodeBase_t*>( pNode ) );
 	}
 
 	void PushItem( const T& init ) {
-		Node_t* pNode = (Node_t*) m_FreeNodes.Pop();
+		auto* pNode = static_cast<Node_t*>( m_FreeNodes.Pop() );
 		if ( pNode ) {
 			pNode->elem = init;
 		} else {
@@ -798,23 +803,28 @@ public:
 
 	bool PopItem( T* pResult ) {
 		Node_t* pNode = Pop();
-		if ( !pNode )
+		if ( not pNode ) {
 			return false;
+		}
 
 		*pResult = pNode->elem;
-		m_FreeNodes.Push( (TSLNodeBase_t*) pNode );
+		m_FreeNodes.Push( static_cast<TSLNodeBase_t*>( pNode ) );
 		return true;
 	}
 
+	[[nodiscard]]
 	int Count() const {
 		return m_Count;
 	}
 
 private:
-	Node_t* End() { return (Node_t*) this; }// just need a unique signifier
+	Node_t* End() {
+		// just need a unique signifier
+		return static_cast<Node_t*>( this );
+	}
 
 	Node_t* InterlockedCompareExchangeNode( Node_t* volatile* ppNode, Node_t* value, Node_t* comperand ) {
-		return (Node_t*) ::ThreadInterlockedCompareExchangePointer( (void**) ppNode, value, comperand );
+		return static_cast<Node_t*>( ::ThreadInterlockedCompareExchangePointer( static_cast<void**>( ppNode ), value, comperand ) );
 	}
 
 	bool InterlockedCompareExchangeNodeLink( NodeLink_t volatile* pLink, const NodeLink_t& value, const NodeLink_t& comperand ) {

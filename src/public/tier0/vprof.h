@@ -33,20 +33,20 @@
 #ifdef VPROF_ENABLED
 		#define VPROF_VTUNE_GROUP
 
-		#define	VPROF( name )						VPROF_(name, 1, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, false, 0)
-		#define	VPROF_ASSERT_ACCOUNTED( name )		VPROF_(name, 1, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, true, 0)
-		#define	VPROF_( name, detail, group, bAssertAccounted, budgetFlags )		VPROF_## detail(name,group, bAssertAccounted, budgetFlags)
+		#define	VPROF( name ) VPROF_( name, 1, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, false, 0 )
+		#define	VPROF_ASSERT_ACCOUNTED( name ) VPROF_( name, 1, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, true, 0 )
+		#define	VPROF_( name, detail, group, bAssertAccounted, budgetFlags ) VPROF_## detail( name,group, bAssertAccounted, budgetFlags )
 
-		#define VPROF_BUDGET( name, group )					VPROF_BUDGET_FLAGS(name, group, BUDGETFLAG_OTHER)
-		#define VPROF_BUDGET_FLAGS( name, group, flags )	VPROF_(name, 0, group, false, flags)
+		#define VPROF_BUDGET( name, group ) VPROF_BUDGET_FLAGS( name, group, BUDGETFLAG_OTHER )
+		#define VPROF_BUDGET_FLAGS( name, group, flags ) VPROF_( name, 0, group, false, flags )
 
-		#define VPROF_SCOPE_BEGIN( tag )	do { VPROF( tag )
-		#define VPROF_SCOPE_END()			} while (0)
+		#define VPROF_SCOPE_BEGIN( tag ) do { VPROF( tag )
+		#define VPROF_SCOPE_END() } while (0)
 
-		#define VPROF_ONLY( expression )	expression
+		#define VPROF_ONLY( expression ) expression
 
-		#define VPROF_ENTER_SCOPE( name )			g_VProfCurrentProfile.EnterScope( name, 1, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, false, 0 )
-		#define VPROF_EXIT_SCOPE()					g_VProfCurrentProfile.ExitScope()
+		#define VPROF_ENTER_SCOPE( name ) g_VProfCurrentProfile.EnterScope( name, 1, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, false, 0 )
+		#define VPROF_EXIT_SCOPE() g_VProfCurrentProfile.ExitScope()
 
 		#define VPROF_BUDGET_GROUP_ID_UNACCOUNTED 0
 
@@ -55,10 +55,13 @@
 		// These control which budget panels the groups show up in.
 		// If a budget group uses VPROF_BUDGET, it gets the default
 		// which is BUDGETFLAG_OTHER.
-		#define BUDGETFLAG_CLIENT	(1<<0)		// Shows up in the client panel.
-		#define BUDGETFLAG_SERVER	(1<<1)		// Shows up in the server panel.
-		#define BUDGETFLAG_OTHER	(1<<2)		// Unclassified (the client shows these but the dedicated server doesn't).
-		#define BUDGETFLAG_HIDDEN	(1<<15)
+		/// Shows up in the client panel.
+		#define BUDGETFLAG_CLIENT	(1u << 0u)
+		/// Shows up in the server panel.
+		#define BUDGETFLAG_SERVER	(1u << 1u)
+		/// Unclassified (the client shows these but the dedicated server doesn't).
+		#define BUDGETFLAG_OTHER	(1u << 2u)
+		#define BUDGETFLAG_HIDDEN	(1u << 15u)
 		#define BUDGETFLAG_ALL		0xFFFF
 
 
@@ -98,7 +101,8 @@
 		#define VPROF_BUDGETGROUP_REPLAY					_T("Replay")
 		#define VPROF_BUDGETGROUP_PARTICLE_SIMULATION		_T("Particle Simulation")
 		#define VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING	_T("Flashlight Shadows")
-		#define VPROF_BUDGETGROUP_CLIENT_SIM				_T("Client Simulation") // think functions, tempents, etc.
+		/// think functions, tempents, etc.
+		#define VPROF_BUDGETGROUP_CLIENT_SIM				_T("Client Simulation")
 		#define VPROF_BUDGETGROUP_STEAM						_T("Steam")
 		#define VPROF_BUDGETGROUP_CVAR_FIND					_T("Cvar_Find")
 		#define VPROF_BUDGETGROUP_CLIENTLEAFSYSTEM			_T("ClientLeafSystem")
@@ -122,79 +126,77 @@
 		// these macros exist to create VProf_<line number> variables. This is important because it avoids /analyze warnings about variable aliasing when VPROF's are nested within each other, and allows
 		// for multiple VPROF's to exist within the same scope. Three macros must be used to force the __LINE__ to be resolved prior to the token concatenation, but just ignore the _INTERNAL macros and use
 		// the VPROF_VAR_NAME
-		#define VPROF_VAR_NAME_INTERNAL_CAT(a, b)	a## b
-		#define VPROF_VAR_NAME_INTERNAL( a, b )		VPROF_VAR_NAME_INTERNAL_CAT( a, b )
-		#define VPROF_VAR_NAME( a )					VPROF_VAR_NAME_INTERNAL( a, __LINE__ )
+		#define VPROF_VAR_NAME_INTERNAL_CAT( a, b ) a## b
+		#define VPROF_VAR_NAME_INTERNAL( a, b ) VPROF_VAR_NAME_INTERNAL_CAT( a, b )
+		#define VPROF_VAR_NAME( a ) VPROF_VAR_NAME_INTERNAL( a, __LINE__ )
 
-		#define	VPROF_0(name,group,assertAccounted,budgetFlags)	tmZone( TELEMETRY_LEVEL2, TMZF_NONE, "(%s)%s", group, name ); CVProfScope VPROF_VAR_NAME( VProf_ )(name, 0, group, assertAccounted, budgetFlags);
+		#define	VPROF_0( name, group, assertAccounted, budgetFlags ) tmZone( TELEMETRY_LEVEL2, TMZF_NONE, "(%s)%s", group, name ); CVProfScope VPROF_VAR_NAME( VProf_ )( name, 0, group, assertAccounted, budgetFlags );
 
 		#if VPROF_LEVEL > 0
-			#define	VPROF_1(name,group,assertAccounted,budgetFlags)	tmZone( TELEMETRY_LEVEL3, TMZF_NONE, "(%s)%s", group, name ); CVProfScope VPROF_VAR_NAME( VProf_ )(name, 1, group, assertAccounted, budgetFlags);
+			#define	VPROF_1( name, group, assertAccounted, budgetFlags ) tmZone( TELEMETRY_LEVEL3, TMZF_NONE, "(%s)%s", group, name ); CVProfScope VPROF_VAR_NAME( VProf_ )( name, 1, group, assertAccounted, budgetFlags );
 		#else
-			#define	VPROF_1(name,group,assertAccounted,budgetFlags)	((void)0)
+			#define	VPROF_1( name, group, assertAccounted, budgetFlags ) ((void) 0)
 		#endif
 
 		#if VPROF_LEVEL > 1
-			#define	VPROF_2(name,group,assertAccounted,budgetFlags)	CVProfScope VPROF_VAR_NAME( VProf_ )(name, 2, group, assertAccounted, budgetFlags);
+			#define	VPROF_2( name, group, assertAccounted, budgetFlags ) CVProfScope VPROF_VAR_NAME( VProf_ )( name, 2, group, assertAccounted, budgetFlags );
 		#else
-			#define	VPROF_2(name,group,assertAccounted,budgetFlags)	((void)0)
+			#define	VPROF_2( name, group, assertAccounted, budgetFlags ) ((void) 0)
 		#endif
 
 		#if VPROF_LEVEL > 2
-			#define	VPROF_3(name,group,assertAccounted,budgetFlags)	CVProfScope VPROF_VAR_NAME( VProf_ )(name, 3, group, assertAccounted, budgetFlags);
+			#define	VPROF_3( name, group, assertAccounted, budgetFlags ) CVProfScope VPROF_VAR_NAME( VProf_ )( name, 3, group, assertAccounted, budgetFlags );
 		#else
-			#define	VPROF_3(name,group,assertAccounted,budgetFlags)	((void)0)
+			#define	VPROF_3( name, group, assertAccounted, budgetFlags ) ((void) 0)
 		#endif
 
 		#if VPROF_LEVEL > 3
-			#define	VPROF_4(name,group,assertAccounted,budgetFlags)	CVProfScope VPROF_VAR_NAME( VProf_ )(name, 4, group, assertAccounted, budgetFlags);
+			#define	VPROF_4( name, group, assertAccounted, budgetFlags ) CVProfScope VPROF_VAR_NAME( VProf_ )( name, 4, group, assertAccounted, budgetFlags );
 		#else
-			#define	VPROF_4(name,group,assertAccounted,budgetFlags)	((void)0)
+			#define	VPROF_4( name, group, assertAccounted, budgetFlags ) ((void) 0)
 		#endif
 
 		//-------------------------------------
 
 		#ifdef _MSC_VER
-		#define VProfCode( code ) \
-			if ( 0 ) ;            \
-			else {                \
-				VPROF( __FUNCTION__ ": " #code ); \
-				code;             \
-			}
+			#define VProfCode( code ) \
+				if ( 0 ) { } else {   \
+					VPROF( __FUNCTION__ ": " #code ); \
+					code;             \
+				}
 		#else
-		#define VProfCode( code ) \
-			if ( 0 ) ;            \
-			else {                \
-				VPROF( #code );   \
-				code;             \
-			}
+			#define VProfCode( code ) \
+				if ( 0 ) { } else {   \
+					VPROF( #code );   \
+					code;             \
+				}
 		#endif
 
 
 		//-------------------------------------
 
-		#define VPROF_INCREMENT_COUNTER(name,amount)			do { static CVProfCounter _counter( name ); _counter.Increment( amount ); } while( 0 )
-		#define VPROF_INCREMENT_GROUP_COUNTER(name,group,amount)			do { static CVProfCounter _counter( name, group ); _counter.Increment( amount ); } while( 0 )
+		#define VPROF_INCREMENT_COUNTER( name, amount ) do { static CVProfCounter _counter( name ); _counter.Increment( amount ); } while( 0 )
+		#define VPROF_INCREMENT_GROUP_COUNTER( name, group, amount ) do { static CVProfCounter _counter( name, group ); _counter.Increment( amount ); } while( 0 )
 
 #else
-	#define	VPROF( name )									((void)0)
-	#define	VPROF_ASSERT_ACCOUNTED( name )					((void)0)
-	#define	VPROF_( name, detail, group, bAssertAccounted, budgetFlags )	((void)0)
-	#define VPROF_BUDGET( name, group )						((void)0)
-	#define VPROF_BUDGET_FLAGS( name, group, flags )		((void)0)
+	#define	VPROF( name ) ((void) 0)
+	#define	VPROF_ASSERT_ACCOUNTED( name ) ((void) 0)
+	#define	VPROF_( name, detail, group, bAssertAccounted, budgetFlags ) ((void) 0)
+	#define VPROF_BUDGET( name, group ) ((void) 0)
+	#define VPROF_BUDGET_FLAGS( name, group, flags ) ((void) 0)
 
-	#define VPROF_SCOPE_BEGIN( tag )	do {
-	#define VPROF_SCOPE_END()			} while (0)
+	#define VPROF_SCOPE_BEGIN( tag ) do {
+	#define VPROF_SCOPE_END() } while (0)
 
-	#define VPROF_ONLY( expression )	((void)0)
+	#define VPROF_ONLY( expression ) ((void) 0)
 
 	#define VPROF_ENTER_SCOPE( name )
 	#define VPROF_EXIT_SCOPE()
 
-	#define VPROF_INCREMENT_COUNTER(name,amount)			((void)0)
-	#define VPROF_INCREMENT_GROUP_COUNTER(name,group,amount)	((void)0)
+	#define VPROF_INCREMENT_COUNTER( name, amount ) ((void) 0)
+	#define VPROF_INCREMENT_GROUP_COUNTER( name, group, amount ) ((void) 0)
 
-	#define VPROF_TEST_SPIKE( msec )	((void)0)
+	#define VPROF_TEST_SPIKE( msec ) ((void) 0)
 
 	#define VProfCode( code ) code
 #endif
@@ -262,11 +264,15 @@
 		int GetL2CacheMisses();
 
 		// Not used in the common case...
-		void SetCurFrameTime( unsigned long milliseconds );
+		void SetCurFrameTime( ULONG milliseconds );
 
-		void SetClientData( const int iClientData ) { m_iClientData = iClientData; }
+		void SetClientData( const int iClientData ) {
+			m_iClientData = iClientData;
+		}
 		[[nodiscard]]
-		int GetClientData() const { return m_iClientData; }
+		int GetClientData() const {
+			return m_iClientData;
+		}
 
 		#ifdef DBGFLAG_VALIDATE
 			void Validate( CValidator& validator, tchar* pchName ); // Validate our internal structures
@@ -277,6 +283,7 @@
 			m_iUniqueNodeID = id;
 		}
 
+		[[nodiscard]]
 		int GetUniqueNodeID() const {
 			return m_iUniqueNodeID;
 		}
@@ -287,33 +294,33 @@
 		CFastTimer m_Timer;
 
 		// L2 Cache data.
-		int m_iPrevL2CacheMiss;
-		int m_iCurL2CacheMiss;
-		int m_iTotalL2CacheMiss;
+		int m_iPrevL2CacheMiss{};
+		int m_iCurL2CacheMiss{};
+		int m_iTotalL2CacheMiss{};
 
 		// L2 Cache data.
 		CL2Cache m_L2Cache;
 
-		int m_nRecursions;
+		int m_nRecursions{ 0 };
 
-		unsigned m_nCurFrameCalls;
+		uint32 m_nCurFrameCalls{ 0 };
 		CCycleCount m_CurFrameTime;
 
-		unsigned m_nPrevFrameCalls;
+		uint32 m_nPrevFrameCalls{ 0 };
 		CCycleCount m_PrevFrameTime;
 
-		unsigned m_nTotalCalls;
+		uint32 m_nTotalCalls;
 		CCycleCount m_TotalTime;
 
 		CCycleCount m_PeakTime;
 
 		CVProfNode* m_pParent;
-		CVProfNode* m_pChild;
-		CVProfNode* m_pSibling;
+		CVProfNode* m_pChild{ nullptr };
+		CVProfNode* m_pSibling{ nullptr };
 
 		int m_BudgetGroupID;
 
-		int m_iClientData;
+		int m_iClientData{ -1 };
 		int m_iUniqueNodeID;
 	};
 
@@ -323,18 +330,18 @@
 	//
 
 	enum VProfReportType_t {
-		VPRT_SUMMARY									= ( 1 << 0 ),
-		VPRT_HIERARCHY									= ( 1 << 1 ),
-		VPRT_HIERARCHY_TIME_PER_FRAME_AND_COUNT_ONLY	= ( 1 << 2 ),
-		VPRT_LIST_BY_TIME								= ( 1 << 3 ),
-		VPRT_LIST_BY_TIME_LESS_CHILDREN					= ( 1 << 4 ),
-		VPRT_LIST_BY_AVG_TIME							= ( 1 << 5 ),
-		VPRT_LIST_BY_AVG_TIME_LESS_CHILDREN				= ( 1 << 6 ),
-		VPRT_LIST_BY_PEAK_TIME							= ( 1 << 7 ),
-		VPRT_LIST_BY_PEAK_OVER_AVERAGE					= ( 1 << 8 ),
-		VPRT_LIST_TOP_ITEMS_ONLY						= ( 1 << 9 ),
+		VPRT_SUMMARY									= 1u << 0u,
+		VPRT_HIERARCHY									= 1u << 1u,
+		VPRT_HIERARCHY_TIME_PER_FRAME_AND_COUNT_ONLY	= 1u << 2u,
+		VPRT_LIST_BY_TIME								= 1u << 3u,
+		VPRT_LIST_BY_TIME_LESS_CHILDREN					= 1u << 4u,
+		VPRT_LIST_BY_AVG_TIME							= 1u << 5u,
+		VPRT_LIST_BY_AVG_TIME_LESS_CHILDREN				= 1u << 6u,
+		VPRT_LIST_BY_PEAK_TIME							= 1u << 7u,
+		VPRT_LIST_BY_PEAK_OVER_AVERAGE					= 1u << 8u,
+		VPRT_LIST_TOP_ITEMS_ONLY						= 1u << 9u,
 
-		VPRT_FULL = (0xffffffff & ~(VPRT_HIERARCHY_TIME_PER_FRAME_AND_COUNT_ONLY|VPRT_LIST_TOP_ITEMS_ONLY)),
+		VPRT_FULL = 0xffffffff & ~(VPRT_HIERARCHY_TIME_PER_FRAME_AND_COUNT_ONLY | VPRT_LIST_TOP_ITEMS_ONLY),
 	};
 
 	enum CounterGroup_t {
@@ -361,9 +368,15 @@
 		void Start();
 		void Stop();
 
-		void SetTargetThreadId( const unsigned id ) { m_TargetThreadId = id; }
-		unsigned GetTargetThreadId() { return m_TargetThreadId; }
-		bool InTargetThread() { return ( m_TargetThreadId == ThreadGetCurrentId() ); }
+		void SetTargetThreadId( const uint32 id ) {
+			m_TargetThreadId = id;
+		}
+		uint32 GetTargetThreadId() {
+			return m_TargetThreadId;
+		}
+		bool InTargetThread() {
+			return m_TargetThreadId == ThreadGetCurrentId();
+		}
 
 		void EnterScope( const tchar* pszName, int detailLevel, const tchar* pBudgetGroupName, bool bAssertAccounted );
 		void EnterScope( const tchar* pszName, int detailLevel, const tchar* pBudgetGroupName, bool bAssertAccounted, int budgetFlags );
@@ -376,9 +389,12 @@
 		void Resume();
 		void Reset();
 
+		[[nodiscard]]
 		bool IsEnabled() const;
+		[[nodiscard]]
 		int GetDetailLevel() const;
 
+		[[nodiscard]]
 		bool AtRoot() const;
 
 		//
@@ -400,7 +416,9 @@
 			inline void PopGroup();
 		#endif
 
-		int NumFramesSampled()	{ return m_nFrames; }
+		int NumFramesSampled() {
+			return m_nFrames;
+		}
 		double GetPeakFrameTime();
 		double GetTotalTimeSampled();
 		double GetTimeLastFrame();
@@ -409,26 +427,32 @@
 		CVProfNode* FindNode( CVProfNode* pStartNode, const tchar* pszNode );
 		CVProfNode* GetCurrentNode();
 
-		typedef void ( __cdecl* StreamOut_t )( const char* pszFormat, ... );
+		using StreamOut_t = void( __cdecl* )( const char* pszFormat, ... );
 		// Set the output function used for all vprof reports. Call this with NULL
 		// to set it to the default output function.
 		void SetOutputStream( StreamOut_t outputStream );
 		void OutputReport( int type = VPRT_FULL, const tchar* pszStartNode = nullptr, int budgetGroupID = -1 );
 
 		const tchar* GetBudgetGroupName( int budgetGroupID );
-		int GetBudgetGroupFlags( int budgetGroupID ) const;	// Returns a combination of BUDGETFLAG_ defines.
+		/// Returns a combination of BUDGETFLAG_ defines.
+		[[nodiscard]]
+		int GetBudgetGroupFlags( int budgetGroupID ) const;
 		int GetNumBudgetGroups();
 		void GetBudgetGroupColor( int budgetGroupID, int &r, int &g, int &b, int &a );
 		int BudgetGroupNameToBudgetGroupID( const tchar* pBudgetGroupName );
 		int BudgetGroupNameToBudgetGroupID( const tchar* pBudgetGroupName, int budgetFlagsToORIn );
 		void RegisterNumBudgetGroupsChangedCallBack( void (*pCallBack)() );
 
-		int BudgetGroupNameToBudgetGroupIDNoCreate( const tchar* pBudgetGroupName ) { return FindBudgetGroupName( pBudgetGroupName ); }
+		int BudgetGroupNameToBudgetGroupIDNoCreate( const tchar* pBudgetGroupName ) {
+			return FindBudgetGroupName( pBudgetGroupName );
+		}
 
 		void HideBudgetGroup( int budgetGroupID, bool bHide = true );
-		void HideBudgetGroup( const char* pszName, const bool bHide = true ) { HideBudgetGroup( BudgetGroupNameToBudgetGroupID( pszName), bHide ); }
+		void HideBudgetGroup( const char* pszName, const bool bHide = true ) {
+			HideBudgetGroup( BudgetGroupNameToBudgetGroupID( pszName ), bHide );
+		}
 
-		int* FindOrCreateCounter( const tchar* pName, CounterGroup_t eCounterGroup=COUNTER_GROUP_DEFAULT  );
+		int* FindOrCreateCounter( const tchar* pName, CounterGroup_t eCounterGroup=COUNTER_GROUP_DEFAULT );
 		void ResetCounters( CounterGroup_t eCounterGroup );
 
 		[[nodiscard]]
@@ -440,29 +464,33 @@
 		CounterGroup_t GetCounterGroup( int index ) const;
 
 		// Performance monitoring events.
-		void PMEInitialized( bool bInit )		{ m_bPMEInit = bInit; }
-		void PMEEnable( bool bEnable )			{ m_bPMEEnabled = bEnable; }
+		void PMEInitialized( bool const bInit ) {
+			m_bPMEInit = bInit;
+		}
+		void PMEEnable( bool const bEnable ) {
+			m_bPMEEnabled = bEnable;
+		}
 
-		bool UsePME()						{ return ( m_bPMEInit && m_bPMEEnabled ); }
+		bool UsePME() {
+			return m_bPMEInit and m_bPMEEnabled;
+		}
 
-	#ifdef DBGFLAG_VALIDATE
-		void Validate( CValidator &validator, tchar* pchName );		// Validate our internal structures
-	#endif // DBGFLAG_VALIDATE
+		#ifdef DBGFLAG_VALIDATE
+			void Validate( CValidator &validator, tchar* pchName );		// Validate our internal structures
+		#endif // DBGFLAG_VALIDATE
 
 	protected:
 
 		void FreeNodes_R( CVProfNode* pNode );
 
-	#ifdef VPROF_VTUNE_GROUP
-		bool VTuneGroupEnabled()
-		{
-			return m_bVTuneGroupEnabled;
-		}
-		int VTuneGroupID()
-		{
-			return m_nVTuneGroupID;
-		}
-	#endif
+		#ifdef VPROF_VTUNE_GROUP
+			bool VTuneGroupEnabled() {
+				return m_bVTuneGroupEnabled;
+			}
+			int VTuneGroupID() {
+				return m_nVTuneGroupID;
+			}
+		#endif
 
 		void SumTimes( const tchar* pszStartNode, int budgetGroupID );
 		void SumTimes( CVProfNode* pNode, int budgetGroupID );
@@ -470,44 +498,43 @@
 		int FindBudgetGroupName( const tchar* pBudgetGroupName );
 		int AddBudgetGroupName( const tchar* pBudgetGroupName, int budgetFlags );
 
-	#ifdef VPROF_VTUNE_GROUP
-		bool		m_bVTuneGroupEnabled;
-		int			m_nVTuneGroupID;
-		int			m_GroupIDStack[MAX_GROUP_STACK_DEPTH];
-		int			m_GroupIDStackDepth;
-	#endif
-		int 		m_enabled;
-		bool		m_fAtRoot; // tracked for efficiency of the "not profiling" case
-		CVProfNode* m_pCurNode;
-		CVProfNode	m_Root;
-		int			m_nFrames;
-		int			m_ProfileDetailLevel;
-		int			m_pausedEnabledDepth;
+		#ifdef VPROF_VTUNE_GROUP
+			bool m_bVTuneGroupEnabled{};
+			int m_nVTuneGroupID{};
+			int m_GroupIDStack[MAX_GROUP_STACK_DEPTH] { };
+			int m_GroupIDStackDepth{};
+		#endif
+		int m_enabled{};
+		bool m_fAtRoot{}; // tracked for efficiency of the "not profiling" case
+		CVProfNode* m_pCurNode{};
+		CVProfNode m_Root;
+		int m_nFrames{};
+		int m_ProfileDetailLevel{};
+		int m_pausedEnabledDepth{};
 
-		class CBudgetGroup
-		{
+		class CBudgetGroup {
 		public:
 			tchar* m_pName;
 			int m_BudgetFlags;
 		};
 
-		CBudgetGroup	*m_pBudgetGroups;
-		int			m_nBudgetGroupNamesAllocated;
-		int			m_nBudgetGroupNames;
-		void		(*m_pNumBudgetGroupsChangedCallBack)(void);
+		CBudgetGroup* m_pBudgetGroups{};
+		int m_nBudgetGroupNamesAllocated{};
+		int m_nBudgetGroupNames{};
+		void (*m_pNumBudgetGroupsChangedCallBack)() {};
 
 		// Performance monitoring events.
-		bool		m_bPMEInit;
-		bool		m_bPMEEnabled;
+		bool m_bPMEInit{};
+		bool m_bPMEEnabled{};
 
-		int m_Counters[MAXCOUNTERS];
-		char m_CounterGroups[MAXCOUNTERS]; // (These are CounterGroup_t's).
-		tchar* m_CounterNames[MAXCOUNTERS];
-		int m_NumCounters;
+		int m_Counters[MAXCOUNTERS] { };
+		char m_CounterGroups[MAXCOUNTERS] { }; // (These are CounterGroup_t's).
+		const tchar* m_CounterNames[MAXCOUNTERS] { };
+		int m_NumCounters{};
 
-		unsigned m_TargetThreadId;
+		uint32 m_TargetThreadId{};
 
-		StreamOut_t				m_pOutputStream;
+		StreamOut_t m_pOutputStream{};
 	};
 
 	//-------------------------------------
@@ -519,31 +546,29 @@
 
 	DBG_INTERFACE bool g_VProfSignalSpike;
 
-	class CVProfSpikeDetector
-	{
+	class CVProfSpikeDetector {
 	public:
-		CVProfSpikeDetector( float spike ) :
-			m_timeLast( GetTimeLast() )
-		{
+		CVProfSpikeDetector( float const spike )
+			: m_timeLast( GetTimeLast() ) {
 			m_spike = spike;
 			m_Timer.Start();
 		}
 
-		~CVProfSpikeDetector()
-		{
+		~CVProfSpikeDetector() {
 			m_Timer.End();
-			if ( Plat_FloatTime() - m_timeLast > 2.0 )
-			{
+			if ( Plat_FloatTime() - m_timeLast > 2.0 ) {
 				m_timeLast = Plat_FloatTime();
-				if ( m_Timer.GetDuration().GetMillisecondsF() > m_spike )
-				{
+				if ( m_Timer.GetDuration().GetMillisecondsF() > m_spike ) {
 					g_VProfSignalSpike = true;
 				}
 			}
 		}
 
 	private:
-		static float &GetTimeLast() { static float timeLast = 0; return timeLast; }
+		static float &GetTimeLast() {
+			static float timeLast = 0;
+			return timeLast;
+		}
 		CFastTimer	m_Timer;
 		float m_spike;
 		float &m_timeLast;
@@ -556,43 +581,34 @@
 	//-----------------------------------------------------------------------------
 
 	#ifdef VPROF_VTUNE_GROUP
-	inline void CVProfile::PushGroup( int nGroupID )
-	{
-		// There is always at least one item on the stack since we force
-		// the first element to be VPROF_BUDGETGROUP_OTHER_UNACCOUNTED.
-		Assert( m_GroupIDStackDepth > 0 );
-		Assert( m_GroupIDStackDepth < MAX_GROUP_STACK_DEPTH );
-		m_GroupIDStack[m_GroupIDStackDepth] = nGroupID;
-		m_GroupIDStackDepth++;
-		if( m_GroupIDStack[m_GroupIDStackDepth-2] != nGroupID &&
-			VTuneGroupEnabled() &&
-			nGroupID == VTuneGroupID() )
-		{
-			vtune( true );
+		inline void CVProfile::PushGroup( int nGroupID ) {
+			// There is always at least one item on the stack since we force
+			// the first element to be VPROF_BUDGETGROUP_OTHER_UNACCOUNTED.
+			Assert( m_GroupIDStackDepth > 0 );
+			Assert( m_GroupIDStackDepth < MAX_GROUP_STACK_DEPTH );
+			m_GroupIDStack[m_GroupIDStackDepth] = nGroupID;
+			m_GroupIDStackDepth += 1;
+			if ( m_GroupIDStack[m_GroupIDStackDepth-2] != nGroupID and VTuneGroupEnabled() and nGroupID == VTuneGroupID() ) {
+				vtune( true );
+			}
 		}
-	}
 	#endif // VPROF_VTUNE_GROUP
 
 	#ifdef VPROF_VTUNE_GROUP
-	inline void CVProfile::PopGroup()
-	{
-		m_GroupIDStackDepth--;
-		// There is always at least one item on the stack since we force
-		// the first element to be VPROF_BUDGETGROUP_OTHER_UNACCOUNTED.
-		Assert( m_GroupIDStackDepth > 0 );
-		if(	m_GroupIDStack[m_GroupIDStackDepth] != m_GroupIDStack[m_GroupIDStackDepth+1] &&
-			VTuneGroupEnabled() &&
-			m_GroupIDStack[m_GroupIDStackDepth+1] == VTuneGroupID() )
-		{
-			vtune( false );
+		inline void CVProfile::PopGroup() {
+			m_GroupIDStackDepth -= 1;
+			// There is always at least one item on the stack since we force
+			// the first element to be VPROF_BUDGETGROUP_OTHER_UNACCOUNTED.
+			Assert( m_GroupIDStackDepth > 0 );
+			if ( m_GroupIDStack[m_GroupIDStackDepth] != m_GroupIDStack[m_GroupIDStackDepth+1] and VTuneGroupEnabled() and m_GroupIDStack[m_GroupIDStackDepth+1] == VTuneGroupID() ) {
+				vtune( false );
+			}
 		}
-	}
 	#endif // VPROF_VTUNE_GROUP
 
 	//-----------------------------------------------------------------------------
 
-	class CVProfScope
-	{
+	class CVProfScope {
 	public:
 		CVProfScope( const tchar*  pszName, int detailLevel, const tchar* pBudgetGroupName, bool bAssertAccounted, int budgetFlags );
 		~CVProfScope();
@@ -607,30 +623,18 @@
 	//
 
 	inline CVProfNode::CVProfNode( const tchar*  pszName, int detailLevel, CVProfNode* pParent, const tchar* pBudgetGroupName, int budgetFlags )
-		: m_pszName( pszName ),
-		  m_nRecursions( 0 ),
-		  m_nCurFrameCalls( 0 ),
-		  m_nPrevFrameCalls( 0 ),
-		  m_pParent( pParent ),
-		  m_pChild( NULL ),
-		  m_pSibling( NULL ),
-		  m_iClientData( -1 )
-	{
+		: m_pszName( pszName ), m_pParent( pParent ) {
 		m_iUniqueNodeID = s_iCurrentUniqueNodeID++;
 
-		if ( m_iUniqueNodeID > 0 )
-		{
+		if ( m_iUniqueNodeID > 0 ) {
 			m_BudgetGroupID = g_VProfCurrentProfile.BudgetGroupNameToBudgetGroupID( pBudgetGroupName, budgetFlags );
-		}
-		else
-		{
+		} else {
 			m_BudgetGroupID = 0; // "m_Root" can't call BudgetGroupNameToBudgetGroupID because g_VProfCurrentProfile not yet initialized
 		}
 
 		Reset();
 
-		if( m_pParent && ( m_BudgetGroupID == VPROF_BUDGET_GROUP_ID_UNACCOUNTED ) )
-		{
+		if ( m_pParent and m_BudgetGroupID == VPROF_BUDGET_GROUP_ID_UNACCOUNTED ) {
 			m_BudgetGroupID = m_pParent->GetBudgetGroupID();
 		}
 	}
@@ -638,16 +642,14 @@
 
 	//-------------------------------------
 
-	inline CVProfNode* CVProfNode::GetParent()
-	{
+	inline CVProfNode* CVProfNode::GetParent() {
 		Assert( m_pParent );
 		return m_pParent;
 	}
 
 	//-------------------------------------
 
-	inline CVProfNode* CVProfNode::GetSibling()
-	{
+	inline CVProfNode* CVProfNode::GetSibling() {
 		return m_pSibling;
 	}
 
@@ -656,94 +658,80 @@
 	// so it didn't seem like it was worth the memory waste to add the reverse
 	// link per node.
 
-	inline CVProfNode* CVProfNode::GetPrevSibling()
-	{
+	inline CVProfNode* CVProfNode::GetPrevSibling() {
 		CVProfNode* p = GetParent();
 
-		if(!p)
-			return NULL;
+		if( not p ) {
+			return nullptr;
+		}
 
 		CVProfNode* s;
-		for( s = p->GetChild();
-		     s && ( s->GetSibling() != this );
-			 s = s->GetSibling() )
-			;
+		for ( s = p->GetChild(); s and s->GetSibling() != this; s = s->GetSibling() ) { }
 
 		return s;
 	}
 
 	//-------------------------------------
 
-	inline CVProfNode* CVProfNode::GetChild()
-	{
+	inline CVProfNode* CVProfNode::GetChild() {
 		return m_pChild;
 	}
 
 	//-------------------------------------
 
-	inline const tchar* CVProfNode::GetName()
-	{
+	inline const tchar* CVProfNode::GetName() {
 		Assert( m_pszName );
 		return m_pszName;
 	}
 
 	//-------------------------------------
 
-	inline int	CVProfNode::GetTotalCalls()
-	{
+	inline int	CVProfNode::GetTotalCalls() {
 		return m_nTotalCalls;
 	}
 
 	//-------------------------------------
 
-	inline double CVProfNode::GetTotalTime()
-	{
+	inline double CVProfNode::GetTotalTime() {
 		return m_TotalTime.GetMillisecondsF();
 	}
 
 	//-------------------------------------
 
-	inline int	CVProfNode::GetCurCalls()
-	{
+	inline int	CVProfNode::GetCurCalls() {
 		return m_nCurFrameCalls;
 	}
 
 	//-------------------------------------
 
-	inline double CVProfNode::GetCurTime()
-	{
+	inline double CVProfNode::GetCurTime() {
 		return m_CurFrameTime.GetMillisecondsF();
 	}
 
 	//-------------------------------------
 
-	inline int CVProfNode::GetPrevCalls()
-	{
+	inline int CVProfNode::GetPrevCalls() {
 		return m_nPrevFrameCalls;
 	}
 
 	//-------------------------------------
 
-	inline double CVProfNode::GetPrevTime()
-	{
+	inline double CVProfNode::GetPrevTime() {
 		return m_PrevFrameTime.GetMillisecondsF();
 	}
 
 	//-------------------------------------
 
-	inline double CVProfNode::GetPeakTime()
-	{
+	inline double CVProfNode::GetPeakTime() {
 		return m_PeakTime.GetMillisecondsF();
 	}
 
 	//-------------------------------------
 
-	inline double CVProfNode::GetTotalTimeLessChildren()
-	{
+	inline double CVProfNode::GetTotalTimeLessChildren() {
 		double result = GetTotalTime();
 		CVProfNode* pChild = GetChild();
-		while ( pChild )
-		{
+		while ( pChild ) {
 			result -= pChild->GetTotalTime();
 			pChild = pChild->GetSibling();
 		}
@@ -752,24 +740,20 @@
 
 	//-------------------------------------
 
-	inline double CVProfNode::GetCurTimeLessChildren()
-	{
+	inline double CVProfNode::GetCurTimeLessChildren() {
 		double result = GetCurTime();
 		CVProfNode* pChild = GetChild();
-		while ( pChild )
-		{
+		while ( pChild ) {
 			result -= pChild->GetCurTime();
 			pChild = pChild->GetSibling();
 		}
 		return result;
 	}
 
-	inline double CVProfNode::GetPrevTimeLessChildren()
-	{
+	inline double CVProfNode::GetPrevTimeLessChildren() {
 		double result = GetPrevTime();
 		CVProfNode* pChild = GetChild();
-		while ( pChild )
-		{
+		while ( pChild ) {
 			result -= pChild->GetPrevTime();
 			pChild = pChild->GetSibling();
 		}
@@ -777,12 +761,10 @@
 	}
 
 	//-----------------------------------------------------------------------------
-	inline int CVProfNode::GetPrevL2CacheMissLessChildren()
-	{
+	inline int CVProfNode::GetPrevL2CacheMissLessChildren() {
 		int result = m_iPrevL2CacheMiss;
 		CVProfNode* pChild = GetChild();
-		while ( pChild )
-		{
+		while ( pChild ) {
 			result -= pChild->m_iPrevL2CacheMiss;
 			pChild = pChild->GetSibling();
 		}
@@ -790,21 +772,18 @@
 	}
 
 	//-----------------------------------------------------------------------------
-	inline int CVProfNode::GetPrevLoadHitStoreLessChildren()
-	{
+	inline int CVProfNode::GetPrevLoadHitStoreLessChildren() {
 		return 0;
 	}
 
 
 	//-----------------------------------------------------------------------------
-	inline void CVProfNode::ClearPrevTime()
-	{
+	inline void CVProfNode::ClearPrevTime() {
 		m_PrevFrameTime.Init();
 	}
 
 	//-----------------------------------------------------------------------------
-	inline int CVProfNode::GetL2CacheMisses()
-	{
+	inline int CVProfNode::GetL2CacheMisses() {
 		return m_L2Cache.GetL2CacheMisses();
 	}
 
@@ -815,94 +794,83 @@
 
 	//-------------------------------------
 
-	inline bool CVProfile::IsEnabled() const
-	{
-		return ( m_enabled != 0 );
+	inline bool CVProfile::IsEnabled() const {
+		return m_enabled != 0;
 	}
 
 	//-------------------------------------
 
-	inline int CVProfile::GetDetailLevel() const
-	{
+	inline int CVProfile::GetDetailLevel() const {
 		return m_ProfileDetailLevel;
 	}
 
 
 	//-------------------------------------
 
-	inline bool CVProfile::AtRoot() const
-	{
+	inline bool CVProfile::AtRoot() const {
 		return m_fAtRoot;
 	}
 
 	//-------------------------------------
 
-	inline void CVProfile::Start()
-	{
-		if ( ++m_enabled == 1 )
-		{
+	inline void CVProfile::Start() {
+		if ( ++m_enabled == 1 ) {
 			m_Root.EnterScope();
 		}
 	}
 
 	//-------------------------------------
 
-	inline void CVProfile::Stop()
-	{
+	inline void CVProfile::Stop() {
 		if ( --m_enabled == 0 )
 			m_Root.ExitScope();
 	}
 
 	//-------------------------------------
 
-	inline void CVProfile::EnterScope( const tchar* pszName, int detailLevel, const tchar* pBudgetGroupName, bool bAssertAccounted, int budgetFlags )
-	{
-		if ( ( m_enabled != 0 || !m_fAtRoot ) && InTargetThread() ) // if became disabled, need to unwind back to root before stopping
-		{
+	inline void CVProfile::EnterScope( const tchar* pszName, int detailLevel, const tchar* pBudgetGroupName, bool bAssertAccounted, int budgetFlags ) {
+		if ( (m_enabled != 0 or not m_fAtRoot) and InTargetThread() ) { // if became disabled, need to unwind back to root before stopping {
 			// Only account for vprof stuff on the primary thread.
-			//if( !Plat_IsPrimaryThread() )
+			//if ( not Plat_IsPrimaryThread() ) {
 			//	return;
+			//}
 
-			if ( pszName != m_pCurNode->GetName() )
-			{
+			if ( pszName != m_pCurNode->GetName() ) {
 				m_pCurNode = m_pCurNode->GetSubNode( pszName, detailLevel, pBudgetGroupName, budgetFlags );
 			}
 			m_pBudgetGroups[m_pCurNode->GetBudgetGroupID()].m_BudgetFlags |= budgetFlags;
 
-	#if IsDebug()
-			// 360 doesn't want this to allow tier0 debug/release .def files to match
-			if ( bAssertAccounted )
-			{
-				// FIXME
-				AssertOnce( m_pCurNode->GetBudgetGroupID() != 0 );
-			}
-	#endif
+			#if IsDebug()
+				// 360 doesn't want this to allow tier0 debug/release .def files to match
+				if ( bAssertAccounted ) {
+					// FIXME
+					AssertOnce( m_pCurNode->GetBudgetGroupID() != 0 );
+				}
+			#endif
 			m_pCurNode->EnterScope();
 			m_fAtRoot = false;
 		}
 	}
 
-	inline void CVProfile::EnterScope( const tchar* pszName, int detailLevel, const tchar* pBudgetGroupName, bool bAssertAccounted )
-	{
+	inline void CVProfile::EnterScope( const tchar* pszName, int const detailLevel, const tchar* pBudgetGroupName, bool const bAssertAccounted ) {
 		EnterScope( pszName, detailLevel, pBudgetGroupName, bAssertAccounted, BUDGETFLAG_OTHER );
 	}
 
 	//-------------------------------------
 
-	inline void CVProfile::ExitScope()
-	{
-		if ( ( !m_fAtRoot || m_enabled != 0 ) && InTargetThread() )
-		{
+	inline void CVProfile::ExitScope() {
+		if ( ( not m_fAtRoot or m_enabled != 0 ) and InTargetThread() ) {
 			// Only account for vprof stuff on the primary thread.
-			//if( !Plat_IsPrimaryThread() )
+			//if ( not Plat_IsPrimaryThread() ) {
 			//	return;
+			//}
 
 			// ExitScope will indicate whether we should back up to our parent (we may
 			// be profiling a recursive function)
-			if (m_pCurNode->ExitScope()) {
+			if ( m_pCurNode->ExitScope() ) {
 				m_pCurNode = m_pCurNode->GetParent();
 			}
-			m_fAtRoot = ( m_pCurNode == &m_Root );
+			m_fAtRoot = m_pCurNode == &m_Root;
 		}
 	}
 
@@ -979,14 +947,13 @@
 		return m_pCurNode;
 	}
 
-
 	inline const tchar* CVProfile::GetBudgetGroupName( int budgetGroupID ) {
-		Assert( budgetGroupID >= 0 && budgetGroupID < m_nBudgetGroupNames );
+		Assert( budgetGroupID >= 0 and budgetGroupID < m_nBudgetGroupNames );
 		return m_pBudgetGroups[budgetGroupID].m_pName;
 	}
 
 	inline int CVProfile::GetBudgetGroupFlags( int budgetGroupID ) const {
-		Assert( budgetGroupID >= 0 && budgetGroupID < m_nBudgetGroupNames );
+		Assert( budgetGroupID >= 0 and budgetGroupID < m_nBudgetGroupNames );
 		return m_pBudgetGroups[budgetGroupID].m_BudgetFlags;
 	}
 
@@ -1015,6 +982,7 @@
 			Assert( m_pCounter );
 		}
 		~CVProfCounter() = default;
+
 		void Increment( int val ) {
 			Assert( m_pCounter );
 			*m_pCounter += val;

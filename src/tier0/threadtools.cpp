@@ -219,9 +219,30 @@ int64 ThreadInterlockedExchangeAdd64( int64 volatile* pIt, int64 pValue ) {// NO
 }
 bool ThreadInterlockedAssignIf64( volatile int64* pDest, int64 pValue, int64 comperand ) { // NOLINT(*-non-const-parameter)
     #if IsWindows()
-        return _InterlockedCompareExchange64(pDest, pValue, comperand);
+        return _InterlockedCompareExchange64( pDest, pValue, comperand );
     #elif IsPosix()
 	    return __atomic_compare_exchange_n( pDest, &comperand, pValue, false, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED );
+    #endif
+}
+void* ThreadInterlockedExchangePointer( void* volatile* a, void* value ) {
+	#if IsPlatform64Bits()
+        return reinterpret_cast<void*>( ThreadInterlockedExchange64( reinterpret_cast<uint64 volatile*>( a ), reinterpret_cast<uint64>( value ) ) );
+    #elif IsPosix()
+	    return reinterpret_cast<void*>( ThreadInterlockedExchange( reinterpret_cast<uint32 volatile*>( a ), reinterpret_cast<uint32>( value ) ) );
+    #endif
+}
+void* ThreadInterlockedCompareExchangePointer( void* volatile* a, void* value, void* comperand ) {
+	#if IsPlatform64Bits()
+        return reinterpret_cast<void*>( ThreadInterlockedCompareExchange64( reinterpret_cast<uint64 volatile*>( a ), reinterpret_cast<uint64>( value ), reinterpret_cast<uint64>( comperand ) ) );
+    #elif IsPosix()
+	    return reinterpret_cast<void*>( ThreadInterlockedCompareExchange( reinterpret_cast<uint32 volatile*>( a ), reinterpret_cast<uint32>( value ), reinterpret_cast<uint32>( comperand ) ) );
+    #endif
+}
+bool ThreadInterlockedAssignPointerIf( void* volatile* a, void* value, void* comperand ) {
+	#if IsPlatform64Bits()
+        return reinterpret_cast<void*>( ThreadInterlockedAssignIf64( reinterpret_cast<uint64 volatile*>( a ), reinterpret_cast<uint64>( value ), reinterpret_cast<uint64>( comperand ) ) );
+    #elif IsPosix()
+	    return reinterpret_cast<void*>( ThreadInterlockedAssignIf( reinterpret_cast<uint32 volatile*>( a ), reinterpret_cast<uint32>( value ), reinterpret_cast<uint32>( comperand ) ) );
     #endif
 }
 
@@ -304,8 +325,9 @@ void CThreadSpinRWLock::UnlockWrite() {
 // ----- CThreadFastMutex -----
 //
 void CThreadFastMutex::Lock( const uint32 pThreadId, unsigned nSpinSleepTime ) volatile {
-	while (! this->TryLockInline( pThreadId ) )
+	while (! this->TryLockInline( pThreadId ) ) {
 		ThreadSleep( nSpinSleepTime );
+	}
 }
 
 // ----- CThreadSyncObject -----
@@ -597,5 +619,65 @@ CThread::ThreadProc_t CThread::GetThreadProc() {
 bool CThread::IsThreadRunning() {
 	// TODO: Figure out how to check that the thread is not suspended
 	return this->IsAlive();
+}
+
+
+// -- CThreadWorker
+CWorkerThread::CWorkerThread() = default;
+int CWorkerThread::CallWorker( unsigned param, unsigned timeout, bool fBoostWorkerPriorityToMaster, CFunctor* pParamFunctor ) {
+	m_pParamFunctor = pParamFunctor;
+	m_Param = param;
+	m_ReturnVal = 0;
+	m_EventSend.Set();
+	m_EventComplete.Wait( timeout );
+	return m_ReturnVal;
+}
+int CWorkerThread::CallMaster( unsigned, unsigned timeout ) {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return {};
+}
+bool CWorkerThread::WaitForCall( unsigned dwTimeout, unsigned* pResult ) {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return {};
+}
+bool CWorkerThread::WaitForCall( unsigned* pResult ) {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return {};
+}
+bool CWorkerThread::PeekCall( unsigned* pParam, CFunctor** ppParamFunctor ) {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return {};
+}
+void CWorkerThread::Reply( unsigned value ) {
+	m_ReturnVal = value;
+	m_EventComplete.Set();
+}
+int CWorkerThread::WaitForReply( unsigned timeout ) {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return {};
+}
+CThreadEvent& CWorkerThread::GetCallHandle() {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return m_EventSend;
+}
+unsigned CWorkerThread::GetCallParam( CFunctor** ppParamFunctor ) const {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return {};
+}
+int CWorkerThread::BoostPriority() {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return {};
+}
+int CWorkerThread::Call( unsigned, unsigned timeout, bool fBoost, WaitFunc_t, CFunctor* pParamFunctor ) {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return {};
+}
+int CWorkerThread::WaitForReply( unsigned timeout, WaitFunc_t ) {
+	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	return {};
+}
+
+bool CThreadMutex::TryLock() {
+	return pthread_mutex_trylock( &m_Mutex ) != EBUSY;
 }
 

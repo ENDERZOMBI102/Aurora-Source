@@ -15,6 +15,8 @@ set( SOURCE_FILES
 	"${TIER0_DIR}/vprof.cpp"
 	"${TIER0_DIR}/vprof_telemetry.cpp"
 	"${TIER0_DIR}/fasttimer.cpp"
+	"${TIER0_DIR}/l2cache.cpp"
+	"${TIER0_DIR}/tslist.cpp"
 
 	# Public Source/Header files
 	"${SRC_DIR}/public/tier0/annotations.h"

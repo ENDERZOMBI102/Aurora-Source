@@ -401,16 +401,16 @@ DBG_INTERFACE bool HushAsserts();
 
 /* These are always compiled in */
 DBG_INTERFACE void Msg( PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 1, 2 );
-DBG_INTERFACE void DMsg( const tchar* pGroupName, int level, PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 3, 4 );
-DBG_INTERFACE void MsgV( PRINTF_FORMAT_STRING const tchar* pMsg, va_list arglist );
+DBG_INTERFACE void DMsg( const tchar* pGroupName, int pLevel, PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 3, 4 );
+DBG_INTERFACE void MsgV( PRINTF_FORMAT_STRING const tchar* pMsg, va_list pArgs );
 
 DBG_INTERFACE void Warning( PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 1, 2 );
-DBG_INTERFACE void DWarning( const tchar* pGroupName, int level, PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 3, 4 );
-DBG_INTERFACE void WarningV( PRINTF_FORMAT_STRING const tchar* pMsg, va_list arglist );
+DBG_INTERFACE void DWarning( const tchar* pGroupName, int pLevel, PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 3, 4 );
+DBG_INTERFACE void WarningV( PRINTF_FORMAT_STRING const tchar* pMsg, va_list pArgs );
 
 DBG_INTERFACE void Log( PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 1, 2 );
-DBG_INTERFACE void DLog( const tchar* pGroupName, int level, PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 3, 4 );
-DBG_INTERFACE void LogV( PRINTF_FORMAT_STRING const tchar* pMsg, va_list arglist );
+DBG_INTERFACE void DLog( const tchar* pGroupName, int pLevel, PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 3, 4 );
+DBG_INTERFACE void LogV( PRINTF_FORMAT_STRING const tchar* pMsg, va_list pArgs );
 
 #if defined( Error )
 	// p4.cpp does a #define Error Warning and in that case the Error prototype needs to
@@ -420,7 +420,7 @@ DBG_INTERFACE void LogV( PRINTF_FORMAT_STRING const tchar* pMsg, va_list arglist
 	DBG_INTERFACE [[noreturn]]
 	void Error( PRINTF_FORMAT_STRING const tchar* pMsg, ... ) FMTFUNCTION( 1, 2 );
 	DBG_INTERFACE [[noreturn]]
-	void ErrorV( PRINTF_FORMAT_STRING const tchar* pMsg, va_list arglist );
+	void ErrorV( PRINTF_FORMAT_STRING const tchar* pMsg, va_list pArgs );
 #endif
 
 // You can use this macro like a runtime assert macro.
