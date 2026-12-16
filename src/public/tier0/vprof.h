@@ -514,7 +514,7 @@
 
 		class CBudgetGroup {
 		public:
-			tchar* m_pName;
+			const tchar* m_pName;
 			int m_BudgetFlags;
 		};
 

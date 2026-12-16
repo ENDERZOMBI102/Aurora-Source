@@ -3,6 +3,15 @@
 //
 #include "tier0/vprof.h"
 #include <iterator>
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+
+
+namespace {
+	constexpr uint32 BUDGETGROUP_BASE_SIZE{ 20 };
+	constexpr float32 BUDGETGROUP_GROW_FACTOR{ 1.5 };
+}
 
 
 // -- CVProfNode
@@ -179,7 +188,8 @@ void CVProfile::FreeNodes_R( CVProfNode* pNode ) {
 }
 
 void CVProfile::SumTimes( const tchar* pszStartNode, int budgetGroupID ) {
-	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
+	auto start{ this->FindNode( &m_Root, pszStartNode ) };
+	this->SumTimes( start, budgetGroupID );
 }
 void CVProfile::SumTimes( CVProfNode* pNode, int budgetGroupID ) {
 	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
@@ -188,12 +198,45 @@ void CVProfile::DumpNodes( CVProfNode* pNode, int indent, bool bAverageAndCountO
 	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
 }
 int CVProfile::FindBudgetGroupName( const tchar* pBudgetGroupName ) {
-	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
-	return 0;
+	for ( int i{}; i < m_nBudgetGroupNames; i += 1 ) {
+		if ( strcmp( m_pBudgetGroups[ i ].m_pName, pBudgetGroupName ) == 0 ) {
+			return i;
+		}
+	}
+	return -1;
 }
 int CVProfile::AddBudgetGroupName( const tchar* pBudgetGroupName, int budgetFlags ) {
-	AssertMsg( false, "%s: NOT IMPLEMENTED", __FUNCTION__ );
-	return 0;
+	// first check if we need to (re)allocate
+	if ( m_nBudgetGroupNamesAllocated == 0 ) {
+		// we need to do the first-time allocation
+		m_pBudgetGroups = static_cast<CBudgetGroup*>( calloc( BUDGETGROUP_BASE_SIZE, sizeof( CBudgetGroup ) ) );
+		AssertMsg( m_pBudgetGroups != nullptr, "Failed to allocate budget groups!" );
+
+		m_nBudgetGroupNamesAllocated = BUDGETGROUP_BASE_SIZE;
+	} else if ( m_nBudgetGroupNames == m_nBudgetGroupNamesAllocated ) {
+		// we need to realloc, as we finished the slots
+		auto newSize{ static_cast<int32>( static_cast<float32>( m_nBudgetGroupNamesAllocated ) * BUDGETGROUP_GROW_FACTOR ) };
+		auto ptr{ realloc( m_pBudgetGroups, newSize * sizeof( CBudgetGroup ) ) };
+		AssertMsg( ptr != nullptr, "Failed to reallocate budget groups!" );
+
+		// did realloc need to make a new slice of memory?
+		if ( ptr != m_pBudgetGroups ) {
+			m_pBudgetGroups = static_cast<CBudgetGroup*>( ptr );
+		}
+		m_nBudgetGroupNamesAllocated = newSize;
+	}
+
+	// clone the name so it doesn't go out-of-scope
+	auto nameClone{ new tchar[ strlen( pBudgetGroupName ) ] };
+	strcpy( nameClone, pBudgetGroupName );
+
+	// create new group
+	auto& group{ m_pBudgetGroups[m_nBudgetGroupNames] };
+	m_nBudgetGroupNames += 1;
+	group.m_pName = nameClone;
+	group.m_BudgetFlags = budgetFlags;
+
+	return m_nBudgetGroupNames - 1;
 }
 
 CVProfile g_VProfCurrentProfile{};
